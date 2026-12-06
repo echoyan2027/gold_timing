@@ -129,9 +129,10 @@ gold-dashboard/
 │   ├── _repair_cache.py      # 修复面板缓存冻结污染
 │   ├── data/                 # 研究数据（含 clean_base.csv）
 │   └── fetch_long2.py        # 长样本拉取
-├── docs/                     # 研究报告
+├── docs/                     # 研究报告（仅本地保留，不进仓库）
 │   ├── 强度指数长期战略择时有效性研究_2026-10.md
-│   └── 双指数交易策略回测报告_2026-11.md
+│   ├── 双指数交易策略回测报告_2026-11.md
+│   └── 策略说明书.md
 └── data/
     └── auto/
         ├── all_indicators.csv   # 缓存（自动生成）
