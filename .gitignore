@@ -1,0 +1,34 @@
+# ---- Python 缓存 ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# ---- 研究层（不参与线上运行，只在本地做研究用）----
+research/
+scripts/
+
+# ---- 本地看门狗 / 本地自检（线上不需要）----
+streamlit_guard.py
+smoke_test.py
+render_check.py
+quant_analysis.py
+backtest_v32.py
+
+# ---- v2 遗留 xlsx（运行路径走 data/auto 的 CSV，不读这些）----
+data/gold/
+data/macro/
+
+# ---- 本地备份（线上不需要）----
+data/auto/_backup/
+
+# ---- 内部方案文档（保留 .md，二进制不进仓库）----
+docs/*.pdf
+docs/*.docx
+
+# ---- 本地运行产物 ----
+*.log
+.streamlit/secrets.toml
+.DS_Store
+Thumbs.db

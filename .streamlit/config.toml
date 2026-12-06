@@ -1,0 +1,17 @@
+[server]
+headless = true
+port = 8512
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "light"
+primaryColor = "#daa520"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f8f9fa"
+textColor = "#262730"
+font = "sans serif"
+
+[ui]
+hideTopBar = false
