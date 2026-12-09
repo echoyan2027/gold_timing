@@ -239,7 +239,7 @@ def calc_backtest_cached(df, lookback_years, rule_fp):
 
 
 # ============== 回测板块：窗口与格式化工具 ==============
-_BT_WIN_YEARS = {"全样本": None, "近 20 年": 20, "近 10 年": 10, "近 5 年": 5, "近 2 年": 2}
+_BT_WIN_YEARS = {"全样本": None, "近 20 年": 20, "近 10 年": 10, "近 5 年": 5, "近 2 年": 2, "近 1 年": 1}
 
 
 def _bt_win_start(bt, label):
@@ -1538,7 +1538,7 @@ with tab3:
 
     # ----- 5.1 净值曲线 -----
     st.markdown("#### 净值曲线：策略 vs 买入持有")
-    _eq_label = st.radio("净值曲线窗口", ["全样本", "近 20 年", "近 10 年", "近 5 年"],
+    _eq_label = st.radio("净值曲线窗口", ["全样本", "近 20 年", "近 10 年", "近 5 年", "近 2 年", "近 1 年"],
                          index=0, horizontal=True, key="bt_eq_win",
                          label_visibility="collapsed")
     _eq = slice_equity(_bt, _bt_win_start(_bt, _eq_label))
