@@ -1,57 +1,54 @@
 {
-  "last_success_at": "2026-12-09T20:30:19",
+  "last_success_at": "2026-12-10T21:21:34",
   "last_source": "akshare",
   "provenance": {
     "GC": {
       "source": "sina_futures",
-      "last_real": "2026-12-09",
+      "last_real": "2026-12-10",
       "ok": true,
       "errors": []
     },
     "CU": {
       "source": "sina_futures",
-      "last_real": "2026-12-09",
+      "last_real": "2026-12-10",
       "ok": true,
       "errors": []
     },
     "WTI": {
       "source": "sina_futures",
-      "last_real": "2026-12-09",
+      "last_real": "2026-12-10",
       "ok": true,
       "errors": []
     },
     "SP500": {
       "source": "akshare_sina",
-      "last_real": "2026-12-08",
+      "last_real": "2026-12-09",
       "ok": true,
       "errors": []
     },
     "US2Y": {
       "source": "em_datacenter",
-      "last_real": "2026-12-08",
+      "last_real": "2026-12-09",
       "ok": true,
       "errors": []
     },
     "US10Y": {
       "source": "em_datacenter",
-      "last_real": "2026-12-08",
+      "last_real": "2026-12-09",
       "ok": true,
       "errors": []
     },
     "US30Y": {
       "source": "em_datacenter",
-      "last_real": "2026-12-08",
+      "last_real": "2026-12-09",
       "ok": true,
       "errors": []
     },
     "DXY": {
-      "source": null,
-      "last_real": null,
-      "ok": false,
-      "errors": [
-        "frankfurter: ReadTimeout: HTTPSConnectionPool(host='api.frankfurter.app', port=443): Read timed out. (read timeout=30)",
-        "akshare_em_fx: ConnectionError: ('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
-      ]
+      "source": "frankfurter",
+      "last_real": "2026-12-09",
+      "ok": true,
+      "errors": []
     },
     "TIPS10Y": {
       "source": "hengsheng_archive",
@@ -64,12 +61,10 @@
   "last_error": null,
   "last_error_at": null,
   "last_error_source": null,
-  "partial_errors": {
-    "DXY": "frankfurter: ReadTimeout: HTTPSConnectionPool(host='api.frankfurter.app', port=443): Read timed out. (read timeout=30) | akshare_em_fx: ConnectionError: ('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
-  },
+  "partial_errors": null,
   "integrity": {
     "ok": true,
     "freezes": [],
-    "checked_at": "2026-12-09T20:30:19"
+    "checked_at": "2026-12-10T21:21:34"
   }
 }
