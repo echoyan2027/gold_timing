@@ -258,12 +258,13 @@ def calc_backtest_cached(df, lookback_years, rule_fp):
 
 
 # ============== 回测板块：窗口与格式化工具 ==============
-_BT_WIN_YEARS = {"全样本": None, "近 20 年": 20, "近 10 年": 10, "近 5 年": 5, "近 2 年": 2, "近 1 年": 1}
+# 历史图 / 回测图共用的时间维度定义（标签 → 年数，None = 全样本）
+_WIN_YEARS = {"全样本": None, "近 20 年": 20, "近 10 年": 10, "近 5 年": 5, "近 2 年": 2, "近 1 年": 1}
 
 
 def _bt_win_start(bt, label):
     """窗口标签 → 起始日期（不早于策略实际活跃起点）"""
-    n = _BT_WIN_YEARS.get(label)
+    n = _WIN_YEARS.get(label)
     if n is None:
         return bt["window_start"]
     return max(bt["equity"].index[-1] - pd.DateOffset(years=n), bt["window_start"])
@@ -597,7 +598,10 @@ with tab1:
 
     # 基本面历史走势（紧挨窗口对比）
     st.markdown("---")
-    st.markdown(f"### 📈 强度指数历史走势（{lookback_label}窗口 · 全部可用区间）")
+    # 时间维度选择：与回测板块的净值曲线窗口同一套口径（全样本 / 近 20 年 / … / 近 1 年）
+    _hist_win = st.radio("强度指数历史窗口", list(_WIN_YEARS), index=0, horizontal=True,
+                         key="strength_hist_win", label_visibility="collapsed")
+    st.markdown(f"### 📈 强度指数历史走势（{lookback_label}窗口 · {_hist_win}）")
 
     hist_full = result["index"].dropna()
     if len(hist_full) > 0:
@@ -605,6 +609,17 @@ with tab1:
         hist = hist_full[hist_full.index >= fv]
     else:
         hist = hist_full
+
+    # 按选中的时间维度切片（基准 = 指数序列的最后一个有效日，不是「今天」）
+    _n = _WIN_YEARS.get(_hist_win)
+    if _n is not None and len(hist) > 0:
+        _cut = hist.index[-1] - pd.DateOffset(years=_n)
+        _hist = hist[hist.index >= _cut]
+        if len(_hist) < 2:            # 区间内有效样本不足 → 退回全区间并说明
+            _hist = hist
+            st.caption(f"⚠️ 近 {_n} 年内有效样本不足（滚动分位窗口 = {lookback_label}），已显示全部可用区间。")
+    else:
+        _hist = hist
 
     fig = go.Figure()
     for low, high, label, _, _, color in [
@@ -614,15 +629,15 @@ with tab1:
         (60, 80, "偏强", "", "", "#85d98d"),
         (80, 100, "极偏强", "", "", "#28a745"),
     ]:
-        if len(hist) > 0:
+        if len(_hist) > 0:
             fig.add_vrect(
-                x0=hist.index[0], x1=hist.index[-1],
+                x0=_hist.index[0], x1=_hist.index[-1],
                 fillcolor=color, opacity=0.15, line_width=0,
                 layer="below",
             )
 
     fig.add_trace(go.Scatter(
-        x=hist.index, y=hist,
+        x=_hist.index, y=_hist,
         mode="lines",
         line=dict(color="#daa520", width=2),
         name=f"{lookback_label}窗口",
@@ -639,7 +654,11 @@ with tab1:
         yaxis=dict(title="强度指数", range=[0, 100]),
         hovermode="x unified",
     )
-    st.plotly_chart(fig, use_container_width=True, key=f"strength-history-{lookback_years}")
+    st.plotly_chart(fig, use_container_width=True,
+                    key=f"strength-history-{lookback_years}-{list(_WIN_YEARS).index(_hist_win)}")
+    if len(_hist) > 0:
+        st.caption(f"💡 区间：{_hist.index[0].date()} ~ {_hist.index[-1].date()}"
+                   f"（{len(_hist)} 个有效交易日）· 时间维度基准为指数序列最后有效日")
 
     # 顶部大圆盘
     st.markdown("---")
@@ -1564,7 +1583,7 @@ with tab3:
 
     # ----- 5.1 净值曲线 -----
     st.markdown("#### 净值曲线：策略 vs 买入持有")
-    _eq_label = st.radio("净值曲线窗口", ["全样本", "近 20 年", "近 10 年", "近 5 年", "近 2 年", "近 1 年"],
+    _eq_label = st.radio("净值曲线窗口", list(_WIN_YEARS),
                          index=0, horizontal=True, key="bt_eq_win",
                          label_visibility="collapsed")
     _eq = slice_equity(_bt, _bt_win_start(_bt, _eq_label))
