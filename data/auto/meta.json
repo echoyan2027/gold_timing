@@ -1,52 +1,52 @@
 {
-  "last_success_at": "2026-12-10T21:21:34",
+  "last_success_at": "2026-12-11T10:34:46",
   "last_source": "akshare",
   "provenance": {
     "GC": {
       "source": "sina_futures",
-      "last_real": "2026-12-10",
+      "last_real": "2026-12-11",
       "ok": true,
       "errors": []
     },
     "CU": {
       "source": "sina_futures",
-      "last_real": "2026-12-10",
+      "last_real": "2026-12-11",
       "ok": true,
       "errors": []
     },
     "WTI": {
       "source": "sina_futures",
-      "last_real": "2026-12-10",
+      "last_real": "2026-12-11",
       "ok": true,
       "errors": []
     },
     "SP500": {
       "source": "akshare_sina",
-      "last_real": "2026-12-09",
+      "last_real": "2026-12-10",
       "ok": true,
       "errors": []
     },
     "US2Y": {
       "source": "em_datacenter",
-      "last_real": "2026-12-09",
+      "last_real": "2026-12-10",
       "ok": true,
       "errors": []
     },
     "US10Y": {
       "source": "em_datacenter",
-      "last_real": "2026-12-09",
+      "last_real": "2026-12-10",
       "ok": true,
       "errors": []
     },
     "US30Y": {
       "source": "em_datacenter",
-      "last_real": "2026-12-09",
+      "last_real": "2026-12-10",
       "ok": true,
       "errors": []
     },
     "DXY": {
       "source": "frankfurter",
-      "last_real": "2026-12-09",
+      "last_real": "2026-12-10",
       "ok": true,
       "errors": []
     },
@@ -65,6 +65,6 @@
   "integrity": {
     "ok": true,
     "freezes": [],
-    "checked_at": "2026-12-10T21:21:34"
+    "checked_at": "2026-12-11T10:34:46"
   }
 }

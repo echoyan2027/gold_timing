@@ -1,4 +1,23 @@
-"""gold-dashboard v3.11 · 双视图面板 + 交易信号执行层 + 回测可视化
+"""gold-dashboard v3.12 · 双视图面板 + 交易信号执行层 + 回测可视化
+
+v3.12 变更（2026-12-11）：规则级改动——取消固定止盈 +5%
+- strategy.py 的 STRATEGY_PARAMS["take_profit"] 由 0.05 改为 None（不设固定止盈）；
+  退出只由「初始止损 −5% / 移动止损（+2% 触发、−2% 跟踪）/ 持有上限 60 日」决定
+- 起因（research/step27_env_split_diag.py）：强环境 109 笔离场后 40 日金价仍涨 2.24%，
+  止盈离场的 50 笔之后 60 日再涨 3.63% → +5% 固定止盈在砍右尾，不是在控风险
+- 依据 research/step29~step32（严格前推 + 三重排除检验）：
+  · 全样本：年化 8.48% → 14.30%，夏普 0.936 → 1.391，回撤 −18.60% → −18.55%（不变），
+    胜率 80.47% → 80.31%（不变），盈亏比 2.88 → 4.19，在场 37.6% → 45.0%
+  · 严格前推（训练期选规则 → 测试期检验）：样本外年化 8.39% → 12.54%，
+    回撤 −18.60% → −17.24%（更小），Bootstrap 年化差 95% CI [+1.88%, +6.59%]，P(>0)=100%
+  · 排除「暴露漂移」：只放宽持有上限 +0.43pp、只放宽跟踪回撤 −1.92pp、只放宽止损 −1.29pp，
+    全部变差 —— 只有取消止盈单调变好
+  · 排除「只在牛市有效」：剔除买入持有年化 >15% 的年份后，年化 1.17% → 2.39%，回撤更小
+  · 排除「变相持有」：相对买入持有的年化 α 4.22% → 7.44%，BH 暴露 β 仅 0.31 → 0.39
+- **用户设想的「环境再细分」经检验不成立**：S 分档 / S 动量分档的年化都低于「强环境统一放宽」
+  1.62pp，全局统一放宽又优于强环境统一放宽 → 环境二分已够用，分层无收益，不落地
+- 面板同步：规则说明、持仓卡（无固定止盈，展示移动止损线）、出场原因分布（不再有「止盈」一类）
+- 研究脚本 step27~step32 已显式钉住 v3.11 基线（take_profit=0.05），历史结论仍可复现
 
 v3.11 变更（2026-12-05）：口径修正——强度指数有效成分门槛 5/7 → 7/7
 - strategy.py 的 STRATEGY_PARAMS["min_valid_dims"] 由 5 改为 7：要求 7 个强度成分全部齐备才出信号
@@ -108,7 +127,7 @@ import gold_config as C
 
 # ============== 页面配置 ==============
 st.set_page_config(
-    page_title="黄金观测面板 v3.11",
+    page_title="黄金观测面板 v3.12",
     page_icon="🟡",
     layout="wide",
     initial_sidebar_state="collapsed",
@@ -424,7 +443,7 @@ def _combo_matrix_table(s_idx, t_idx, gc_series, forward_days=(20, 60)):
 
 
 # ============== 顶部标题 ==============
-st.title("🟡 黄金观测面板 v3.11")
+st.title("🟡 黄金观测面板 v3.12")
 _SRC_LABEL_TOP = {"hengsheng": "恒生金融数据库", "akshare": "多源（新浪 / 东财 / ECB）",
                   "cache": "本地缓存", "unknown": "未知"}
 st.caption(
@@ -1326,7 +1345,8 @@ with tab3:
     _pos = _cur["position"]
 
     st.caption(
-        f"规则：止盈 +{_params['take_profit']*100:.0f}% / 初始止损 −{abs(_params['stop_loss'])*100:.0f}% / "
+        f"规则：{('止盈 +%.0f%%' % (_params['take_profit'] * 100)) if _params.get('take_profit') is not None else '不设固定止盈'} / "
+        f"初始止损 −{abs(_params['stop_loss'])*100:.0f}% / "
         f"移动止损（浮盈达 +{_params['trail_trigger']*100:.0f}% 后止损上移到「收盘价 ×(1−{_params['trail_pct']*100:.0f}%)」，只上移）/ "
         f"持有上限 {_params['max_hold']} 个交易日 / 持仓期间不重复建仓 · "
         f"强度指数固定用 {_strat_lb} 年窗口（回测口径，不随上方窗口选择变化）· "
@@ -1380,6 +1400,12 @@ with tab3:
             else:
                 _trail_line = (f"<span style='color:#666;'>移动止损未触发：止损线仍在 "
                                f"{_pos['sl_px']:.2f}</span>")
+            if _pos.get("to_tp") is not None:
+                _tp_dist = (f"距止盈 {_pos['to_tp']:.2f}"
+                            f"（还需 {_pos['to_tp_pct']*100:+.2f}%）")
+            else:
+                _tp_dist = ("<span style='color:#666;'>无固定止盈"
+                            "（退出由止损 / 移动止损 / 持有上限决定）</span>")
             st.html(f"""
             <div style="background:{_pnl_color}12; border:3px solid {_pnl_color};
                         border-radius:0.8rem; padding:0.9rem; height:100%;">
@@ -1389,7 +1415,7 @@ with tab3:
                 </div>
                 <div style="font-size:0.85rem; color:#333;">
                     入场 {_pos['entry_px']:.2f} → 现价 {_pos['current_px']:.2f}<br/>
-                    距止盈 {_pos['to_tp']:.2f}（还需 {_pos['to_tp_pct']*100:+.2f}%）·
+                    {_tp_dist}<br/>
                     距止损 {_pos['to_sl']:.2f}（缓冲 {abs(_pos['to_sl_pct'])*100:.2f}%）<br/>
                     {_trail_line}<br/>
                     已持有 {_pos['held_days']} 天 / 上限 {_pos['max_hold']} 天，剩余 {_pos['days_left']} 天
@@ -1448,7 +1474,7 @@ with tab3:
             "入场价": round(_pos["entry_px"], 2),
             "现价": round(_pos["current_px"], 2),
             "浮盈": f"{_pos['pnl']*100:+.2f}%",
-            "止盈价": round(_pos["tp_px"], 2),
+            "固定止盈": (round(_pos["tp_px"], 2) if _pos.get("tp_px") is not None else "不设"),
             "当前止损价": round(_pos["sl_px"], 2),
             "初始止损": round(_pos["sl_px_initial"], 2),
             "移动止损": "已生效" if _pos.get("trail_active") else "未触发",
@@ -1701,7 +1727,8 @@ with tab3:
         use_container_width=True, hide_index=True)
 
     st.caption(
-        "口径说明：① 触价成交假设——收盘价触及止盈/止损线即按该价成交，无日内数据、不含滑点；"
+        "口径说明：① 触价成交假设——收盘价触及止损线即按该价成交，无日内数据、不含滑点；"
+        "①b 不设固定止盈，退出只由初始止损 / 移动止损 / 持有上限决定；"
         "② 移动止损按每日收盘价上移止损线，同样是收盘触价成交，实盘需每日收盘后更新条件单；"
         "③ 回测标的是 GC 期货而非 518880，未计入汇率、跟踪误差与场内溢价；"
         "④ 在场占比的分母是所选回测窗口，不是数据全跨度；"
@@ -1839,5 +1866,5 @@ with st.expander("📋 查看 9 个核心指标最新值", expanded=False):
 st.markdown("---")
 st.caption(f"⚠️ 本面板仅供决策参考，不构成投资建议。"
            f"数据源：{_src_label.get(status.get('source'), status.get('source'))}（自动更新）。"
-           "v3.11 三视图：市场强度指数（7 指标 / 3 维度 / 3 年分位 / 需 7 成分齐备）+ 短线择时指数（5 指标 / U 型）"
+           "v3.12 三视图：市场强度指数（7 指标 / 3 维度 / 3 年分位 / 需 7 成分齐备）+ 短线择时指数（5 指标 / U 型）"
            "+ 交易信号执行层（双指数策略规则跟踪 + 回测表现与信号标注）。")

@@ -22,7 +22,7 @@
     弱环境 + 回落 + T 落在 10~30  → 信号日收盘出信号，次日收盘买入
 
 出场：
-    止盈：入场价 +5%
+    不设固定止盈（v3.12 起取消 +5% 止盈）
     止损：入场价 −5%
     移动止损：浮盈达到 +2% 后，止损线每日上移到「当日收盘价 ×(1−2%)」，只上移不下移
     持有上限：60 个交易日，到期按当日收盘价平仓
@@ -33,6 +33,20 @@
     · 胜率差 +11.7pp，bootstrap CI [+1.2pp, +22.3pp] 不含 0
     · 固定参数样本外（1995-2026）年化 6.19% / 夏普 0.752 / 回撤 −18.6%，旧规则 5.68% / 0.661 / −25.2%
     · 与「调出场参数」不同：step17 证明调参数前推跑不赢旧规则，改结构则稳定跑赢
+
+取消固定止盈的出处：research/step27~step32（2026-12-11 实测）
+    · 诊断：强环境 109 笔离场后 40 日金价仍涨 2.24%，止盈离场的 50 笔之后 60 日再涨 3.63%
+      → +5% 固定止盈在砍右尾，而不是在控风险（风险由 −5% 止损与移动止损承担）
+    · 排除「暴露漂移」：只放宽持有上限（+0.43pp）、只放宽跟踪回撤（−1.92pp）、
+      只放宽止损（−1.29pp）全部变差，只有取消止盈单调变好
+    · 排除「只在牛市有效」：剔除买入持有年化 >15% 的年份后年化 1.17% → 2.39%，回撤更小
+    · 排除「变相持有」：相对买入持有的年化 α 4.22% → 7.44%，BH 暴露 β 仅 0.31 → 0.39
+    · 严格前推（训练期选规则 → 测试期检验）样本外年化 8.39% → 12.54%，
+      回撤 −18.60% → −17.24%，Bootstrap 年化差 95% CI [+1.88%, +6.59%]，P(>0)=100%
+    · 全样本口径：年化 8.48% → 14.30%，夏普 0.936 → 1.391，回撤 −18.60% → −18.55%，
+      胜率 80.47% → 80.31%（不变），盈亏比 2.88 → 4.19，在场 37.6% → 45.0%
+    · 同期验证：环境再细分（S 分档 / S 动量分档）反而更差，比「强环境统一放宽」低 1.62pp
+      → 环境二分够用，分层无收益
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 与回测的一致性
@@ -60,7 +74,7 @@ STRATEGY_PARAMS = dict(
     band=10.0,               # "接近"带宽（两侧对称）
     decline_k=3,             # 回落判定回看交易日数
     entry_delay=1,           # 信号日 → 次日收盘成交
-    take_profit=0.05,        # 止盈 +5%
+    take_profit=None,         # 不设固定止盈（v3.12 起取消；None = 不触发止盈出场）
     stop_loss=-0.05,         # 止损 −5%
     trail_trigger=0.02,      # 移动止损触发线：浮盈达到 +2%
     trail_pct=0.02,          # 移动止损回撤：止损上移到「收盘价 ×(1−2%)」
@@ -104,6 +118,7 @@ def _simulate(price: pd.Series, signals: pd.Series, p: dict) -> list:
       · 额外返回 still_open 标记，用于识别"数据边界处尚未真正平仓"的持仓
         （到期日还没到的最后一笔）
       · 支持移动止损（p["trail_trigger"] / p["trail_pct"]，缺省或 None 表示关闭）
+      · 支持关闭固定止盈（p["take_profit"] 为 None 表示不设止盈线，v3.12 起的默认口径）
     """
     px = price.dropna()
     sig = signals.reindex(px.index).fillna(False).to_numpy(bool)
@@ -111,7 +126,7 @@ def _simulate(price: pd.Series, signals: pd.Series, p: dict) -> list:
     dates = px.index
     n = len(px)
     pos = np.flatnonzero(sig)
-    tp, sl = p["take_profit"], p["stop_loss"]
+    tp, sl = p.get("take_profit"), p["stop_loss"]
     max_hold, entry_delay = p["max_hold"], p["entry_delay"]
     trail_at, trail_pct = p.get("trail_trigger"), p.get("trail_pct")
 
@@ -123,7 +138,7 @@ def _simulate(price: pd.Series, signals: pd.Series, p: dict) -> list:
         if ei >= n:
             break
         entry = vals[ei]
-        tp_px = entry * (1 + tp)
+        tp_px = entry * (1 + tp) if tp is not None else None   # None = 不设固定止盈
         sl_px = entry * (1 + sl)
         cur_sl, trailed = sl_px, False
         exit_i = reason = exit_px = None
@@ -139,7 +154,7 @@ def _simulate(price: pd.Series, signals: pd.Series, p: dict) -> list:
                 exit_i, exit_px = j, cur_sl
                 reason = "移动止损" if trailed else "止损"
                 break
-            if pj >= tp_px:
+            if tp_px is not None and pj >= tp_px:
                 exit_i, reason, exit_px = j, "止盈", tp_px
                 break
         if exit_i is None:
@@ -236,7 +251,8 @@ def calc_strategy(df: pd.DataFrame, lookback_years: int = None) -> dict:
     if trades and trades[-1]["still_open"]:
         t = trades[-1]
         entry_px = t["entry_px"]
-        tp_px = entry_px * (1 + p["take_profit"])
+        _tp = p.get("take_profit")
+        tp_px = entry_px * (1 + _tp) if _tp is not None else None   # None = 不设固定止盈
         sl_px = entry_px * (1 + p["stop_loss"])
         held = len(price.loc[t["entry_date"]:last_date]) - 1
 
@@ -256,12 +272,12 @@ def calc_strategy(df: pd.DataFrame, lookback_years: int = None) -> dict:
             "entry_px": entry_px,
             "current_px": last_px,
             "pnl": last_px / entry_px - 1.0,
-            "tp_px": tp_px,
+            "tp_px": tp_px,              # 固定止盈价（None = 不设固定止盈）
             "sl_px": cur_sl,              # 当前有效止损线（含移动止损上移）
             "sl_px_initial": sl_px,       # 初始止损线
             "trail_active": trail_active, # 移动止损是否已生效
-            "to_tp": tp_px - last_px,
-            "to_tp_pct": tp_px / last_px - 1.0,
+            "to_tp": (tp_px - last_px) if tp_px is not None else None,
+            "to_tp_pct": (tp_px / last_px - 1.0) if tp_px is not None else None,
             "to_sl": last_px - cur_sl,
             "to_sl_pct": cur_sl / last_px - 1.0,
             "held_days": held,
@@ -349,7 +365,7 @@ RULE_TEXT = {
         "弱环境（强度指数 3 年分位 < 50）：择时指数回落到 10~30，且比 3 个交易日前更低 → 次日收盘买入",
     ],
     "出场": [
-        "止盈：入场价 +5%",
+        "不设固定止盈（取消 +5% 止盈，让主升浪走完，退出只由止损 / 移动止损 / 持有上限决定）",
         "止损：入场价 −5%",
         "移动止损：浮盈达到 +2% 后，止损线每日上移到「当日收盘价 ×(1−2%)」，只上移不下移",
         "持有上限：60 个交易日，到期按当日收盘价平仓",
@@ -381,8 +397,9 @@ if __name__ == "__main__":
         pos = c["position"]
         print(f"\n持仓：{pos['entry_date'].date()} @ {pos['entry_px']:.2f}"
               f" → 现价 {pos['current_px']:.2f}  浮盈 {pos['pnl']*100:+.2f}%")
-        print(f"  距止盈 {pos['to_tp']:.2f}（{pos['to_tp_pct']*100:+.2f}%）"
-              f"  距止损 {pos['to_sl']:.2f}（{pos['to_sl_pct']*100:+.2f}%）")
+        print(f"  距止损 {pos['to_sl']:.2f}（{pos['to_sl_pct']*100:+.2f}%）"
+              + (f"  距止盈 {pos['to_tp']:.2f}（{pos['to_tp_pct']*100:+.2f}%）"
+                 if pos.get("to_tp") is not None else "  不设固定止盈"))
         print(f"  已持有 {pos['held_days']} 天，剩余 {pos['days_left']} 天")
     print(f"\n交易笔数 {r['stats']['总笔数']}  已平仓 {r['stats']['已平仓']}  "
           f"胜率 {r['stats']['胜率']*100:.1f}%" if r["stats"]["胜率"] else "")
